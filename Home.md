@@ -1,1 +1,1 @@
-Welcome to the pb.pnb wiki!
+Please select one of the sidebar topics.
