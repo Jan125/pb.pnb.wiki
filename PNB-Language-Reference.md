@@ -21,7 +21,21 @@ Index:
     
 1.) Preamble
 PNB is supposed to be an easy to learn mix of a LISP like structure and BASIC commands.
+The precompiled DLLs expose two evaluation functions:
+Pointer->StringW(2 byte) EvalString(Pointer->StringW(2 byte))
+with an STDCALL (x86) or FASTCALL (x64) convention,
+and
+Pointer->StringW(2 byte) _EvalString(Pointer->StringW(2 byte))
+with an CDECL (x86) or FASTCALL (x64) convention.
 
+Added to that are two functions to toggle binary float returns:
+Int32->Void EnableBinaryPointer(Int32)
+with an STDCALL (x86) or FASTCALL (x64) convention,
+and
+Int64->Void _EnableBinaryPointer(Int64)
+with an CDECL (x86) or FASTCALL (x64) convention.
+
+The standard AttachProcess and DetachProcess procedures are available and should be called automatically.
 
 2.) Syntax
 2.1 - Basic Structure
@@ -48,9 +62,9 @@ Lists are evaluated left to right, with the most parenthesized Expression being 
 As an example:
 (A (B (C)) ((D) E))
 Would resolve the List in the following order:
-(A (B C) ((D) E))
 (A B C ((D) E))
 (A B C (D E))
+(A (B C) ((D) E))
 (A B C D E)
 A B C D E
 
@@ -67,7 +81,7 @@ PNB has the following types:
 -Epic (64 bit signed integer, used when integer input is 11 characters or longer, or 0x hex input is 11 characters or longer, or 0b binary input is 35 characters or longer)
 -Pointer (32/64 bit signed integer, depending on compiler bitness)
 -Float (32 bit single precision floating point number)
--Double (64 bit single precision floating point number, used when float input is 12 characters or longer)
+-Double (64 bit single precision floating point number, used when float input is 12 characters or longer, or 0fx hex input is 12 characters or longer, or 0fb binary input is 36 characters or longer)
 -String (8/16 bit character strings, depending on compiler Unicode switch)
 
 Internal types that are used for program flow:
@@ -78,7 +92,7 @@ Internal types that are used for program flow:
 The lexer searches for the following elements:
 -List           = Everything in (Parentheses) will create a List type element. This does not apply to parentheses inside Strings.
 -Integer/Epic   = Everything starting with numbers, +, and -, without any decimal . in them. Hex input via 0x and binary input via 0b are supported.
--Float/Double   = Everything starting with numbers, +, -, and decimal . . The decimal is only allowed to exist once.
+-Float/Double   = Everything starting with numbers, +, -, and decimal . . The decimal is only allowed to exist once. Hex input via 0fx and binary input via 0fb are supported.
 -String         = Everything encased in 'quotes', "double quotes", and [square brackets].
 -Command        = Everything that does not fit other criteria, but is the first element. These elements also get the Name type.
 -Name           = Everything that does not fit any other criteria.
@@ -176,6 +190,18 @@ Eval
     This command executes every PNB query in the input strings.
     This command is code injecting and thus vulnerable to attacks by design.
     
+Output
+    Takes:      Parameter0, Parameter1, ..., ParameterN
+    Returns:    None
+    This command discards every input if run outside of the debug environment.
+    Otherwise, it returns each parameter in the debug window.
+    
+Error
+    Takes:      Parameter0, Parameter1, ..., ParameterN
+    Returns:    None
+    This command discards every input if run outside of the debug environment.
+    Otherwise, it returns each parameter in the debug window.
+    
 Debug
     Takes:      Parameter0, Parameter1, ..., ParameterN
     Returns:    None
@@ -212,9 +238,29 @@ Discard
     This command discards every value in the list.
     Sublists are still evaluated before they are discarded.
     
+Size
+    Takes:      Everything
+    Returns:    Integer
+    Returns the total size of the list.
+    
+Offset
+    Takes:      Everything
+    Returns:    Integer
+    Returns total memory offset of all variables. Names return the length of their types instead.
+    
     
 3.1.3 - Type Manipulation
 These commands convert between types.
+    
+Split
+    Takes:      String0, String1, ..., StringN
+    Returns:    Character0, Character1, ..., CharacterN 
+    Combines a list of strings into character values.
+    
+Fuse
+    Takes:      Parameter0, Parameter1, ..., ParameterN
+    Returns:    String
+    Combines a list of parameters into a string.
     
 Type
     Takes:      Parameter0, Parameter1, ..., ParameterN
@@ -242,7 +288,7 @@ Force<Type>
 These commands enable variable declarations.
     
 Set
-    Takes:      Name, Parameter0, Parameter1, ..., ParameterN
+    Takes:      Name, Parameter0, Parameter1, ..., ParameterN OR Name, Name=Clear OR Name=All, Name=Clear
     Returns:    Nothing
     Creates a new variable entry under the given name.
     This variable entry is a value snapshot of the rest of the list.
@@ -261,30 +307,55 @@ Get
     Returns:    List snapshot under given names.
     Creates a new list entry and gets the list snapshot under the given names, in order.
     
-Push
-    Takes:      Name, Parameter0, Parameter1, ..., ParameterN
+Remove
+    Takes:      Name0, Name1, ..., NameN Or Name=All
     Returns:    Nothing
-    Appends parameters to end of variable.
+    Removes variables. If Name is All, remove all variables.
     
-Pop
+Remove
+    Takes:      Name0, Name1, ..., NameN
+    Returns:    Nothing
+    Inverts variable lists. (1 2 3) will become (3 2 1).
+    
+Take
+    Takes:      Name0, Name1, ..., NameN
+    Returns:    List snapshot under given names.
+    Creates a new list entry and gets the list snapshot under the given names, in order. Removes variable.
+    
+Cycle
     Takes:      Name0, Name1, ..., NameN
     Returns:    Parameter0, Parameter1, ..., ParameterN
-    Removes parameters from end of variables and returns them.
+    Copies parameters from beginning of variables and returns them. Puts the first element of variable to end of variable.
     
-Bury
+Push
     Takes:      Name, Parameter0, Parameter1, ..., ParameterN
     Returns:    Nothing
     Appends parameters to beginning of variable.
     
-Dig
+Pop
     Takes:      Name0, Name1, ..., NameN
     Returns:    Parameter0, Parameter1, ..., ParameterN
-    Removes parameters from start of variables and returns them.
+    Removes parameters from beginning of variables and returns them.
+    
+Inspect
+    Takes:      Name0, Name1, ..., NameN
+    Returns:    Parameter0, Parameter1, ..., ParameterN
+    Copies parameters from beginning of variables and returns them.
+    
+Bury
+    Takes:      Name, Parameter0, Parameter1, ..., ParameterN
+    Returns:    Nothing
+    Appends parameters to end of variable.
     
 Dig
     Takes:      Name0, Name1, ..., NameN
-    Returns:    Integer0, Integer1, ..., IntegerN
-    Returns size count of each variable.
+    Returns:    Parameter0, Parameter1, ..., ParameterN
+    Removes parameters from end of variables and returns them.
+    
+Detect
+    Takes:      Name0, Name1, ..., NameN
+    Returns:    Parameter0, Parameter1, ..., ParameterN
+    Copies parameters from end of variables and returns them.
     
     
 3.1.5 - Arithmetic
@@ -512,8 +583,11 @@ bNot, b~
     
     
 3.1.7 - Memory
-Comparisons and stuff.
-    
+This is for memory management.
+By design, there are no error handlers for memory functions.
+You can edit memory addresses passed from outside, but no bounds check is done.
+Using these functions improperly can lead to crashes.
+
 Allocate
     Takes:      Value0, Value1, ..., ValueN
     Returns:    Pointer1, Pointer1, ..., PointerN
@@ -526,6 +600,16 @@ Free
     Frees specific memory areas, OR frees all memory areas defined by the program.
     Externally passed memory is not freed with All.
     Freeing externally passed memory may result in problems.
+    
+Assert
+    Takes:      Pointer0, Pointer1, ..., PointerN
+    Returns:    None
+    Adds pointers to the auto-free list.
+    
+Relinquish
+    Takes:      Pointer0, Pointer1, ..., PointerN
+    Returns:    None
+    Removes pointers from the auto-free list.
     
 Poke
     Takes:      Pointer, Parameter0, Parameter1, ..., ParameterN
